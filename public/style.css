@@ -40,11 +40,12 @@ main{flex:1;padding-block:28px 48px}
 /* 나의 자격증 카드 */
 .intro,#cards-status{color:var(--soft)}
 #open-add{width:100%;min-height:52px;margin-top:12px;border:0;border-radius:10px;background:#ffd34d;color:#151a2b;font-size:17px;font-weight:700}
-#add-dialog{width:min(440px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:22px 20px;border:0;border-radius:16px;background:var(--bg);color:var(--ink);overflow-y:auto}
-#add-dialog::backdrop{background:#0009}
+#add-dialog,#delete-dialog{width:min(440px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:22px 20px;border:0;border-radius:16px;background:var(--bg);color:var(--ink);overflow-y:auto}
+#add-dialog::backdrop,#delete-dialog::backdrop{background:#0009}
 #add label{display:block;margin:16px 0 6px;font-weight:600}#add label span{font-weight:400;font-size:14px;color:var(--soft)}
 #add .field ul{position:static;margin-top:4px;max-height:220px;border:1px solid #8089a6;box-shadow:none}
-#add .error{margin-top:10px}#add .buttons{margin-top:18px}#add .buttons button{flex:1;min-height:48px}
+#delete-text{margin-top:8px}
+#add .error{margin-top:10px}dialog .buttons{margin-top:18px}dialog .buttons button{flex:1;min-height:48px}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px;margin-top:10px}
 #cards-note{margin-top:12px;font-size:14px;color:var(--soft)}#cards:empty+#cards-note{display:none}
 #cards li{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);box-shadow:0 3px 12px light-dark(#1b2f8722,#0006)}

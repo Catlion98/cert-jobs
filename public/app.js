@@ -39,7 +39,8 @@
   const tidy = (name) => name.trim().replace(/\s+/g, ' ');
   function nameProblem(name) {
     const length = squash(name).length;
-    return length < 2 ? '자격증 이름을 두 글자 이상 입력해 주세요.'
+    return length && !/\p{L}/u.test(name) ? '올바른 자격증 명을 입력해 주세요' // 숫자나 특수기호만 있는 경우
+      : length < 2 ? '자격증 이름을 두 글자 이상 입력해 주세요.'
       : length > 30 ? '자격증 이름은 30글자까지 입력할 수 있습니다.' : '';
   }
 
@@ -203,7 +204,7 @@
     return nameProblem(name)
       || (cards.some((c) => c !== card && same(c.name, name)) ? '이미 등록한 자격증입니다.' : '')
       || (dateInput.validity.badInput || (dateInput.value && !got) ? '취득일을 다시 확인해 주세요.' : '')
-      || (got > new Date() ? '취득일은 오늘이나 지난 날짜로 입력해 주세요.' : '');
+      || (got > new Date() ? '올바른 등록 날짜를 지정해 주세요' : '');
   }
   const dotted = (d) => `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
 
@@ -230,6 +231,21 @@
     $('cards').children[cards.indexOf(card)]?.querySelector('.edit').focus();
   }
 
+  // 삭제하기 전에 한 번 더 묻는다. 취소하면 수정 중이던 화면으로 그대로 돌아간다.
+  function askDelete(card) {
+    $('delete-name').textContent = card.name;
+    $('delete-yes').onclick = () => {
+      $('delete-dialog').close();
+      cards = cards.filter((c) => c !== card);
+      draft = null;
+      saveCards(`${card.name} 카드를 삭제했습니다.`);
+      drawCards();
+      $('open-add').focus({ preventScroll: true });
+    };
+    $('delete-dialog').showModal();
+  }
+  $('delete-no').onclick = () => $('delete-dialog').close();
+
   function editor(card) {
     const form = el('form', 'face editor');
     form.noValidate = true;
@@ -255,12 +271,7 @@
     buttons.append(
       submit,
       button('', '취소', () => closeEditor(card)),
-      button('remove', '삭제', () => {
-        cards = cards.filter((c) => c !== card);
-        draft = null;
-        saveCards(`${card.name} 카드를 삭제했습니다.`);
-        drawCards();
-      }, `${card.name} 카드 삭제`),
+      button('remove', '삭제', () => askDelete(card), `${card.name} 카드 삭제`),
     );
     form.append(nameBox, gotBox, error, buttons);
     form.onsubmit = (e) => {
