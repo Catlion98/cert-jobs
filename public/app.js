@@ -50,7 +50,7 @@
 
   // ── 자동완성: 고르면 입력칸이 그 이름으로 채워진다 ──
   function suggest(typed) {
-    const find = (q) => !q ? [] : (window.CERTS ?? [])
+    const find = (q) => !q ? [] : [...window.CERTS ?? [], ...window.PRIVATE_CERTS ?? []]
       .map((name) => ({ name, at: squash(name).indexOf(q) }))
       .filter(({ at }) => at >= 0)
       .sort((a, b) => (a.at > 0) - (b.at > 0) || a.name.length - b.name.length || a.name.localeCompare(b.name, 'ko'))
@@ -276,6 +276,7 @@
 
   // 국가자격으로 확인되는 이름인지 본다. "1급" 같은 급수와 괄호는 떼고 비교한다.
   const plain = (name) => squash(name).replace(/\(.*?\)/g, '').replace(/\d급$/, '');
+  const privates = new Set((window.PRIVATE_CERTS ?? []).map(plain));
   const national = new Set((window.CERTS ?? []).map(plain));
   for (const name of window.NOT_NATIONAL ?? []) national.delete(plain(name));
 
@@ -297,7 +298,7 @@
       pencil.innerHTML = PENCIL;
       const face = el('div', 'face');
       const isNational = national.has(plain(card.name));
-      face.append(el('span', 'kind', isNational ? '국가자격' : '나의 자격증'), el('h3', '', card.name));
+      face.append(el('span', 'kind', isNational ? '국가자격' : privates.has(plain(card.name)) ? '민간자격' : '나의 자격증'), el('h3', '', card.name));
       if (isNational) {
         const logo = el('img', 'logo'); // 정부상징 원본. 모양과 색을 바꾸지 않고 흰 여백까지 함께 쓴다
         logo.src = 'gov-logo.png';

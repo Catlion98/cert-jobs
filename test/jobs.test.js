@@ -17,6 +17,14 @@ test('다른 자격증 이름의 일부는 제외한다', () => {
 test('지원자격과 우대사항을 구분한다', () => {
   assert.deepEqual(search(samplePostings(), '정보처리기사').map((j) => j.mentions[0].where), ['우대사항', '지원자격']);
 });
+test('줄임말과 정식 이름을 서로 찾고, 다른 영문 단어의 일부는 제외한다', () => {
+  const hit = (line, cert) => mentionsIn(line, cert, '')[0]?.match;
+  assert.equal(hit('우대: SQL 개발자, 정보처리기사', 'SQLD'), 'SQL 개발자');
+  assert.equal(hit('SQLD 또는 ADsP 소지자', '데이터분석 준전문가'), 'ADsP');
+  assert.equal(hit('데이터분석 전문가(ADP)', 'ADsP'), undefined);
+  assert.equal(hit('ADPX 운영 경험', 'ADP'), undefined);
+  assert.equal(hit('ITQ정보기술자격증(한글, 엑셀)', 'ITQ'), 'ITQ');
+});
 test('없는 자격증은 빈 목록이다', () => assert.deepEqual(names('가나다기사'), []));
 test('오늘 마감하는 공고는 남긴다', () => {
   const p = [{ deadline: '20261231', qualification: '전기기사' }];
