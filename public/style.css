@@ -7,7 +7,7 @@ body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var
 h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
 button,input{font:inherit}
 button{cursor:pointer}
-#title:focus{outline:none}
+#title:focus,#scrap-title:focus{outline:none}
 :focus-visible{outline:3px solid #ffb71b;outline-offset:2px}
 h1{font-size:clamp(28px,5vw,38px);line-height:1.15;font-weight:800;letter-spacing:-.02em}
 h2{font-size:22px;line-height:1.35;letter-spacing:-.01em}
@@ -72,12 +72,19 @@ input::-webkit-date-and-time-value{text-align:left}
 
 /* 검색 결과 */
 #result{margin-top:40px;scroll-margin-top:16px}
+#views{display:flex;margin-bottom:20px;border-bottom:1px solid var(--line)}
+#views button{flex:1;min-height:50px;border:0;border-bottom:3px solid transparent;background:none;color:var(--soft);font-size:17px;font-weight:700}
+#views [aria-pressed=true]{border-color:var(--link);color:var(--link)}
+#scrap-notice{display:flex;align-items:center;gap:12px;color:var(--soft)}#scrap-notice:has(#scrap-status:empty){display:none}
+#scrap-notice{position:sticky;z-index:1;top:0;margin-bottom:12px;padding-block:6px;background:var(--bg)}
+#scrap-undo{min-height:44px;padding:0 14px;border:1.5px solid var(--link);border-radius:8px;background:none;color:var(--link);font-weight:700;white-space:nowrap}
+#scrap-note{color:var(--soft)}
 #sample{margin-bottom:20px;padding:10px 14px;border-radius:8px;background:light-dark(#fff3c9,#3b3210);font-size:15px}
 #head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 #more{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1.5px solid var(--link);border-radius:8px;color:var(--link);font-weight:700;text-decoration:none}
 #note{color:var(--soft)}#note:empty{display:none}
 .jobs{margin-top:16px;border-top:2px solid var(--ink)}.jobs:empty{display:none}
-.jobs li{border-bottom:1px solid var(--line)}
+.jobs li{position:relative;border-bottom:1px solid var(--line)}
 .jobs a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:18px 0;color:inherit;text-decoration:none}
 .jobs a:hover .t{text-decoration:underline}
 .jobs{scroll-margin-top:16px}
@@ -85,10 +92,13 @@ input::-webkit-date-and-time-value{text-align:left}
 .pages button{min-width:44px;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit}
 .pages [aria-current]{border-color:var(--band);background:var(--band);color:#fff;font-weight:700}
 #related{margin-top:36px}#related h3{font-size:20px;line-height:1.35}#related p{color:var(--soft)}
-.org{font-size:19px;font-weight:800}
+.org{grid-column:1/-1;min-height:38px;padding-right:104px;font-size:19px;font-weight:800}
+.scrap{position:absolute;top:10px;right:0;display:flex;align-items:center;gap:5px;min-height:44px;padding:0 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);color:var(--link);font-size:15px;font-weight:700}
+.scrap[aria-pressed=true]{border-color:var(--link)}.scrap[aria-pressed=true] path{fill:currentColor}
+.over .org,.over .t,.over .due{color:var(--soft)}
 .due{font-weight:700;text-align:right;white-space:nowrap}.due.hot{color:var(--hot)}
 .t{grid-column:1/-1}
-.region{grid-column:1/-1;font-size:15px;color:var(--soft)}
+.region{font-size:15px;color:var(--soft)}
 .say{grid-column:1/-1;display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;margin-top:8px;font-size:15px}
 .say b{color:var(--link)}
 mark{background:var(--mark);color:inherit;font-weight:700;padding:1px 2px;border-radius:3px}

@@ -18,6 +18,7 @@
   // ── 저장: 이 브라우저의 localStorage에만 남는다 ──
   const HISTORY = 'my-certs'; // 이전 판에서 저장한 목록을 검색기록으로 이어 쓴다
   const CARDS = 'my-cards';
+  const SCRAPS = 'my-scraps';
   const HISTORY_MAX = 10;
   const load = (key, ok) => {
     try {
@@ -30,6 +31,8 @@
   };
   let history = load(HISTORY, (h) => typeof h === 'string').slice(0, HISTORY_MAX);
   let cards = load(CARDS, (c) => typeof c?.name === 'string');
+  const isScrap = (j) => typeof j?.id === 'string' && Array.isArray(j.mentions) && /^https?:\/\//i.test(j.url);
+  let scraps = load(SCRAPS, isScrap);
   let selected = null;
   const same = (a, b) => squash(a) === squash(b);
 
@@ -367,6 +370,9 @@
     drawCards();
     $('more').href = `https://www.work24.go.kr/wk/a/b/1200/retriveDtlEmpSrchList.do?srcKeyword=${encodeURIComponent(cert)}`;
     $('result').hidden = false;
+    $('more').hidden = false;
+    clearNotice();
+    setView('search');
     show(`${cert} 공고를 찾고 있습니다`);
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const goToResult = () => {
@@ -388,6 +394,9 @@
     goToResult();
   }
 
+  const BOOKMARK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h12V21l-6-4.5L6 21z"/></svg>';
+  const isSaved = (id) => scraps.some((j) => j.id === id);
+
   function jobRow(job) {
     const li = el('li');
     const a = el('a');
@@ -395,13 +404,13 @@
     a.target = '_blank';
     a.rel = 'noopener';
     const d = job.deadline;
-    const left = job.daysLeft === 0 ? '오늘 마감' : `${job.daysLeft}일 남음`;
+    const left = job.daysLeft < 0 ? '마감' : job.daysLeft === 0 ? '오늘 마감' : `${job.daysLeft}일 남음`;
     a.append(
       el('span', 'org', job.org),
-      el('span', d && job.daysLeft <= 3 ? 'due hot' : 'due',
-        d ? `${+d.slice(4, 6)}월 ${+d.slice(6, 8)}일 (${left})` : '마감일은 원문 확인'),
       el('span', 't', job.title),
       el('span', 'region', job.region),
+      el('span', d && job.daysLeft >= 0 && job.daysLeft <= 3 ? 'due hot' : 'due',
+        d ? `${+d.slice(4, 6)}월 ${+d.slice(6, 8)}일 (${left})` : '마감일은 원문 확인'),
     );
     for (const m of job.mentions) {
       const say = el('span', 'say');
@@ -410,10 +419,78 @@
       say.append(el('b', '', m.where), line);
       a.append(say);
     }
-    li.append(a);
+    if (job.daysLeft < 0) a.className = 'over';
+    const mark = button('scrap', '', () => toggleScrap(job), `${job.org} ${job.title} 스크랩`);
+    mark.innerHTML = BOOKMARK;
+    mark.append('스크랩');
+    mark.dataset.id = job.id;
+    mark.setAttribute('aria-pressed', isSaved(job.id));
+    li.append(a, mark);
     return li;
   }
 
+  // ── 스크랩: 공고 내용을 저장해 두어, 접수가 끝나 검색되지 않아도 볼 수 있다 ──
+  function setView(view) {
+    $('search-view').hidden = view !== 'search';
+    $('scrap-view').hidden = view !== 'scraps';
+    $('view-search').setAttribute('aria-pressed', view === 'search');
+    $('view-scraps').setAttribute('aria-pressed', view === 'scraps');
+  }
+  $('view-search').onclick = () => { clearNotice(); setView('search'); };
+  $('view-scraps').onclick = () => { clearNotice(); drawScraps(); setView('scraps'); };
+
+  // 남은 날짜는 저장한 값을 쓰지 않고 오늘을 기준으로 다시 센다
+  function withDaysLeft(job) {
+    const end = readDate(String(job.deadline ?? '').replace(/^(\d{4})(\d\d)(\d\d)$/, '$1-$2-$3'));
+    return { ...job, deadline: end ? job.deadline : '', daysLeft: end ? Math.round((end - readDate(todayText())) / 864e5) : null };
+  }
+
+  function drawScraps(page = 1) {
+    const all = scraps.map(withDaysLeft);
+    const over = all.filter((j) => j.daysLeft < 0).sort((a, b) => b.daysLeft - a.daysLeft);
+    const open = all.filter((j) => !(j.daysLeft < 0)).sort((a, b) => (a.daysLeft ?? 1e9) - (b.daysLeft ?? 1e9));
+    $('scrap-count').textContent = all.length;
+    $('scrap-title').textContent = all.length ? `스크랩한 공고 ${all.length}건` : '스크랩한 공고가 없습니다';
+    $('scrap-note').textContent = !all.length ? '검색 결과에서 공고 오른쪽 위의 "스크랩"을 누르면 여기에 모입니다.'
+      : `이 브라우저에만 저장됩니다.${over.length ? ` 마감된 공고 ${over.length}건은 맨 아래에 있습니다.` : ''}`;
+    paged('scraps', [...open, ...over], Math.max(1, Math.min(page, Math.ceil(all.length / PER_PAGE))));
+  }
+
+  function clearNotice() {
+    $('scrap-status').textContent = '';
+    $('scrap-undo').hidden = true;
+  }
+
+  function setScraps(next, message, undo) {
+    const page = Number($('scraps-pages').querySelector('[aria-current]')?.textContent ?? 1);
+    scraps = next;
+    const saved = save(SCRAPS, scraps);
+    drawScraps(page);
+    for (const b of document.querySelectorAll('#search-view .scrap')) b.setAttribute('aria-pressed', isSaved(b.dataset.id));
+    $('scrap-status').textContent = saved ? message : '이 브라우저에서는 저장할 수 없어, 창을 닫으면 스크랩이 사라집니다.';
+    $('scrap-undo').hidden = !undo;
+    $('scrap-undo').onclick = undo ?? null;
+  }
+
+  function toggleScrap(job) {
+    const inScraps = !$('scrap-view').hidden;
+    if (!isSaved(job.id)) return setScraps([...scraps, job], '');
+    const before = scraps;
+    // 스크랩 목록에서는 누르는 즉시 공고가 사라지므로 되돌릴 수 있게 한다
+    setScraps(scraps.filter((j) => j.id !== job.id), inScraps ? '스크랩을 취소했습니다.' : '', inScraps && (() => {
+      setScraps(before, '스크랩을 되돌렸습니다.');
+      $('scrap-title').focus({ preventScroll: true });
+    }));
+    if (inScraps) $('scrap-undo').focus({ preventScroll: true });
+  }
+
+  // 다른 탭에서 바꾼 스크랩을 이 탭에도 반영한다
+  addEventListener('storage', (e) => { if (e.key === SCRAPS || e.key === null) setScraps(load(SCRAPS, isScrap), ''); });
+
   drawHistory();
   drawCards();
+  drawScraps();
+  show('아직 검색하지 않았습니다', '위에서 자격증을 검색하거나 카드의 "일자리 찾기"를 눌러 주세요.');
+  setView(scraps.length ? 'scraps' : 'search');
+  $('result').hidden = !scraps.length;
 }

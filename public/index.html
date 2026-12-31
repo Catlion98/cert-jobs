@@ -38,11 +38,17 @@
     <ul id="cards"></ul>
     <p id="cards-note">카드는 직접 등록한 정보이며 공식 자격증이 아닙니다.</p>
   </section>
-  <section id="result" aria-labelledby="title" hidden>
+  <section id="result" aria-label="공고" hidden>
+    <div id="views" role="group" aria-label="볼 목록">
+      <button type="button" id="view-search">검색 결과</button>
+      <button type="button" id="view-scraps">스크랩 <span id="scrap-count">0</span></button>
+    </div>
+    <div id="scrap-notice"><p id="scrap-status" role="status"></p><button type="button" id="scrap-undo" hidden>되돌리기</button></div>
+    <div id="search-view">
     <p id="sample" hidden>지금 보이는 공고는 지어낸 예시 데이터입니다. 공고를 누르면 잡알리오 첫 화면이 열립니다.</p>
     <div id="head">
       <h2 id="title" tabindex="-1" aria-live="polite"></h2>
-      <a id="more" target="_blank" rel="noopener">고용24에서 더 보기</a>
+      <a id="more" target="_blank" rel="noopener" hidden>고용24에서 더 보기</a>
     </div>
     <p id="note"></p>
     <ol id="jobs" class="jobs"></ol>
@@ -53,6 +59,13 @@
       <ol id="related-jobs" class="jobs"></ol>
       <nav id="related-jobs-pages" class="pages" aria-label="관련 공고 페이지" hidden></nav>
     </section>
+    </div>
+    <div id="scrap-view" hidden>
+      <h2 id="scrap-title" tabindex="-1"></h2>
+      <p id="scrap-note"></p>
+      <ol id="scraps" class="jobs"></ol>
+      <nav id="scraps-pages" class="pages" aria-label="스크랩 페이지" hidden></nav>
+    </div>
   </section>
 </main>
 <dialog id="add-dialog" aria-labelledby="add-title">
