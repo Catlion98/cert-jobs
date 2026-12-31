@@ -38,3 +38,13 @@ test('여러 쪽을 모두 받아 중복을 없애고, 오류 응답이면 실�
   assert.match(list[1].url, /^https:\/\/job\.alio\.go\.kr/);
   await assert.rejects(fetchPostings('k', async () => new Response('<xml/>')));
 });
+
+test('거절 이유는 남기고 키는 남기지 않는다', async () => {
+  const key = 'SERVICE_secretKEY123';
+  const xml = `<e><errMsg>SERVICE ERROR</errMsg><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg><returnReasonCode>30</returnReasonCode><k>${key}</k></e>`;
+  await assert.rejects(fetchPostings(key, async () => new Response(xml, { status: 403 })), (err) => {
+    assert.match(err.message, /403 \(SERVICE_KEY_IS_NOT_REGISTERED_ERROR, 코드 30\)/);
+    assert.ok(!err.message.includes(key));
+    return true;
+  });
+});
