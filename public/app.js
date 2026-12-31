@@ -261,6 +261,17 @@
     return form;
   }
 
+  // 국가자격으로 확인되는 이름인지 본다. "1급" 같은 급수와 괄호는 떼고 비교한다.
+  const plain = (name) => squash(name).replace(/\(.*?\)/g, '').replace(/\d급$/, '');
+  const national = new Set((window.CERTS ?? []).map(plain));
+  for (const name of window.NOT_NATIONAL ?? []) national.delete(plain(name));
+
+  // 태극기: 가로세로 3:2, 태극 지름은 세로의 1/2. 건·곤·감·리는 대각선 위에 놓는다.
+  const FLAG = `<svg viewBox="-36 -24 72 48" width="48" height="32" role="img" aria-label="태극기"><path fill="#fff" d="M-36-24h72v48h-72z"/>
+    <g transform="rotate(-56.30993)"><circle r="12" fill="#cd2e3a"/><path fill="#0047a0" d="M0-12A6 6 0 0 0 0 0A6 6 0 0 1 0 12A12 12 0 0 1 0-12z"/>
+    <path stroke="#000" stroke-width="2" d="M-6-25H6M-6-22H6M-6-19H6M-6 19H6M-6 22H6M-6 25H6"/><path stroke="#fff" d="M0 17.5v9"/></g>
+    <g transform="rotate(-123.69007)"><path stroke="#000" stroke-width="2" d="M-6-25H6M-6-22H6M-6-19H6M-6 19H6M-6 22H6M-6 25H6"/><path stroke="#fff" d="M0-23.2v2.4M0 17.8v2.4M0 23.8v2.4"/></g></svg>`;
+
   const PENCIL = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M14.5 6l3.5 3.5"/></svg>';
 
   function drawCards() {
@@ -278,7 +289,13 @@
       }, `${card.name} 카드 수정 또는 삭제`);
       pencil.innerHTML = PENCIL;
       const face = el('div', 'face');
-      face.append(el('span', 'kind', '나의 자격증'), el('h3', '', card.name));
+      const isNational = national.has(plain(card.name));
+      face.append(el('span', 'kind', isNational ? '국가자격' : '나의 자격증'), el('h3', '', card.name));
+      if (isNational) {
+        const flag = el('span', 'flag');
+        flag.innerHTML = FLAG;
+        face.append(flag);
+      }
       if (got) face.append(el('span', 'since', timeSince(got)), el('span', 'date', `${dotted(got)} 취득`));
       else face.append(el('span', 'date', '취득일을 입력해 보세요'));
       face.append(pencil);

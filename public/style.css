@@ -49,6 +49,7 @@ main{flex:1;padding-block:28px 48px}
 #cards .since{margin-top:14px;padding-right:52px;font-weight:700}
 #cards .date{padding-right:52px;font-size:14px;color:light-dark(#475072,#b4bcd6)}
 #cards h3+.date{margin-top:14px}
+#cards .flag{position:absolute;top:14px;right:14px;line-height:0;box-shadow:0 0 0 1px #0003}
 #cards .edit{position:absolute;right:8px;bottom:8px;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--link)}
 #cards .edit:hover{background:light-dark(#fff9,#fff2)}
 #cards .editor label{margin:0 0 10px;color:inherit;font-size:14px;font-weight:600}
