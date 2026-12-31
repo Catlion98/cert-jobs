@@ -44,12 +44,16 @@ main{flex:1;padding-block:28px 48px}
 /* 나의 자격증 카드 */
 .intro,#cards-status{color:var(--soft)}
 #open-add{width:100%;min-height:52px;margin-top:12px;border:0;border-radius:10px;background:#ffd34d;color:#151a2b;font-size:17px;font-weight:700}
-#add-dialog,#delete-dialog,#login-dialog{width:min(440px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:22px 20px;border:0;border-radius:16px;background:var(--bg);color:var(--ink);overflow-y:auto}
-#add-dialog::backdrop,#delete-dialog::backdrop,#login-dialog::backdrop{background:#0009}
+#add-dialog,#delete-dialog,#login-dialog,#alert-dialog{width:min(440px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:22px 20px;border:0;border-radius:16px;background:var(--bg);color:var(--ink);overflow-y:auto}
+#add-dialog::backdrop,#delete-dialog::backdrop,#login-dialog::backdrop,#alert-dialog::backdrop{background:#0009}
 #add label,#login label{display:block;margin:16px 0 6px;font-weight:600}#add label span,#login label span{font-weight:400;font-size:14px;color:var(--soft)}
 #add .field ul{position:static;margin-top:4px;max-height:220px;border:1px solid #8089a6;box-shadow:none}
 #delete-text{margin-top:8px}
 #add .error,#login .error{margin-top:10px}#login-text{margin-top:8px;font-size:15px;color:var(--soft)}
+.with-button{display:flex;gap:8px}.with-button input{flex:1}
+#check-email{min-height:48px;padding:0 12px;border:1.5px solid var(--link);border-radius:8px;background:none;color:var(--link);font-weight:700;white-space:nowrap}
+#email-status{margin-top:6px;font-size:14px;font-weight:600;color:light-dark(#0b6b3a,#6fd39b)}#email-status:empty{display:none}
+#alert-text{font-size:17px;font-weight:700;text-align:center}
 #login-switch{width:100%;min-height:44px;margin-top:10px;border:0;background:none;color:var(--link);font-weight:700}
 dialog .buttons{margin-top:18px}dialog .buttons button{flex:1;min-height:48px}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px;margin-top:10px}

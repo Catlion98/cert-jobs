@@ -683,8 +683,41 @@
 
   // ── 로그인 팝업 ──
   let joining = false;
+  let checked = ''; // 중복확인을 마친 이메일. 고치면 다시 확인해야 한다
+  const typedEmail = () => $('email').value.trim().toLowerCase();
+  const EMAIL = /^[a-z0-9_+-]+(\.[a-z0-9_+-]+)*@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
+
+  function popup(message) {
+    $('alert-text').textContent = message;
+    $('alert-dialog').showModal();
+  }
+  $('alert-ok').onclick = () => $('alert-dialog').close();
+  $('alert-dialog').onclose = () => $('email').focus();
+
+  $('email').oninput = () => {
+    if (typedEmail() !== checked) checked = $('email-status').textContent = '';
+  };
+  $('check-email').onclick = async () => {
+    const email = typedEmail();
+    $('login-hint').textContent = $('email-status').textContent = checked = '';
+    if (!EMAIL.test(email)) return popup('메일 계정을 확인해 주세요');
+    $('check-email').disabled = true;
+    const { data: taken, error, status } = await db.rpc('email_taken', { p_email: email });
+    $('check-email').disabled = false;
+    if (!joining || email !== typedEmail()) return; // 확인하는 동안 이메일을 고친 경우
+    if (error) $('login-hint').textContent = status === 429 ? '중복확인을 너무 많이 했습니다. 10분 뒤에 다시 시도해 주세요.'
+      : '중복확인을 하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+    else if (taken) $('login-hint').textContent = '이미 가입한 계정입니다. 로그인해 주세요.';
+    else {
+      checked = email;
+      $('email-status').textContent = '사용할 수 있는 계정입니다.';
+    }
+  };
+
   function setJoining(value) {
     joining = value;
+    checked = $('email-status').textContent = '';
+    $('check-email').hidden = !joining;
     $('login-title').textContent = $('login-submit').textContent = joining ? '회원가입' : '로그인';
     $('login-text').textContent = joining
       ? '비밀번호를 잊으면 다시 찾을 수 없으니 꼭 기억해 주세요. 이메일은 로그인에만 씁니다.'
@@ -725,9 +758,11 @@
   $('login').onsubmit = async (e) => {
     e.preventDefault();
     const hint = $('login-hint');
-    const email = $('email').value.trim();
+    const email = typedEmail();
+    if (joining && !EMAIL.test(email)) return popup('메일 계정을 확인해 주세요');
     const password = $('password').value;
     hint.textContent = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? '이메일을 다시 확인해 주세요.'
+      : joining && checked !== email ? '이메일 중복확인을 먼저 눌러 주세요.'
       : !password ? '비밀번호를 입력해 주세요.'
       : joining && password.length < 8 ? '비밀번호를 8글자 이상 입력해 주세요.' : '';
     if (hint.textContent) return;

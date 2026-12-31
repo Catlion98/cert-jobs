@@ -27,3 +27,34 @@ create policy "own scraps" on public.scraps for all to authenticated
 -- 로그인하지 않은 요청은 표에 닿지 못하게 한다
 revoke all on public.cards, public.scraps from anon, authenticated;
 grant select, insert, update, delete on public.cards, public.scraps to authenticated;
+
+-- 회원가입의 "중복확인". 가입 여부만 알려 주고, 같은 접속 주소에서는 10분에 20번까지만 답한다.
+create schema if not exists private;
+create table private.email_checks (
+  visitor text not null, -- 접속 주소를 변환한 값
+  at timestamptz not null default now()
+);
+create index on private.email_checks (visitor, at);
+create index on private.email_checks (at);
+alter table private.email_checks enable row level security;
+revoke all on schema private from public, anon, authenticated;
+revoke all on private.email_checks from public, anon, authenticated;
+
+create function public.email_taken(p_email text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  headers json := nullif(current_setting('request.headers', true), '')::json;
+  me text := md5(coalesce(headers->>'cf-connecting-ip', split_part(headers->>'x-forwarded-for', ',', 1), ''));
+begin
+  if p_email is null or char_length(p_email) > 254 then
+    raise exception 'invalid email' using errcode = 'PT400';
+  end if;
+  delete from private.email_checks where at < now() - interval '10 minutes';
+  if (select count(*) from private.email_checks where visitor = me) >= 20 then
+    raise exception 'too many checks' using errcode = 'PT429';
+  end if;
+  insert into private.email_checks (visitor) values (me);
+  return exists (select 1 from auth.users where email = lower(trim(p_email)));
+end $$;
+revoke all on function public.email_taken(text) from public, anon, authenticated;
+grant execute on function public.email_taken(text) to anon, authenticated;
