@@ -34,6 +34,8 @@
   const isScrap = (j) => typeof j?.id === 'string' && Array.isArray(j.mentions) && /^https?:\/\//i.test(j.url);
   let scraps = load(SCRAPS, isScrap);
   let selected = null;
+  let db = null; // 로그인에 쓰는 연결
+  let user = null; // 로그인한 사람
   const same = (a, b) => squash(a) === squash(b);
 
   const tidy = (name) => name.trim().replace(/\s+/g, ' ');
@@ -180,10 +182,13 @@
     const problem = cardProblem(name, $('got'));
     $('name-hint').textContent = problem;
     if (problem) return;
-    cards.push({ name, got: $('got').value });
-    saveCards(`${name} 카드를 등록했습니다.`);
-    drawCards();
-    $('add-dialog').close();
+    const card = { name, got: $('got').value };
+    keep(e.target, $('name-hint'), () => db.from('cards').insert({ name, got: card.got || null }).select('id'), ([row]) => {
+      cards.push({ ...card, id: row?.id });
+      saveCards(`${name} 카드를 등록했습니다.`);
+      drawCards();
+      $('add-dialog').close();
+    });
   };
 
   let draft = null; // 수정 중인 카드와 아직 저장하지 않은 값: { card, name, got, error }
@@ -220,8 +225,23 @@
     return `취득한 지 ${[years && `${years}년`, months % 12 && `${months % 12}개월`].filter(Boolean).join(' ')}`;
   }
 
+  // 로그인했으면 계정에 먼저 저장하고, 저장된 뒤에만 화면을 바꾼다. 로그인하지 않았으면 바로 바꾼다.
+  const FAILED = '저장하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.';
+  async function keep(box, hint, query, done) {
+    if (!user) return done([]);
+    if (box.dataset.busy) return; // 저장하는 동안 두 번 눌러도 한 번만 처리한다
+    const mine = user;
+    box.dataset.busy = 'true';
+    const { data, error } = await query();
+    delete box.dataset.busy;
+    if (mine !== user) return;
+    if (error) hint.textContent = error.code === '23505' ? '이미 등록한 자격증입니다.' : FAILED;
+    else if (!data.length) hint.textContent = '다른 기기에서 이미 삭제한 카드입니다. 화면을 새로 고쳐 주세요.';
+    else done(data);
+  }
+
   function saveCards(message) {
-    $('cards-status').textContent = save(CARDS, cards)
+    $('cards-status').textContent = user || save(CARDS, cards)
       ? message : '이 브라우저에서는 저장할 수 없어, 창을 닫으면 바뀐 내용이 사라집니다.';
   }
 
@@ -235,13 +255,16 @@
   function askDelete(card) {
     $('delete-name').textContent = card.name;
     $('delete-yes').onclick = () => {
-      $('delete-dialog').close();
-      cards = cards.filter((c) => c !== card);
-      draft = null;
-      saveCards(`${card.name} 카드를 삭제했습니다.`);
-      drawCards();
-      $('open-add').focus({ preventScroll: true });
+      keep($('delete-dialog'), $('delete-hint'), () => db.from('cards').delete().eq('id', card.id).select('id'), () => {
+        $('delete-dialog').close();
+        cards = cards.filter((c) => c !== card);
+        draft = null;
+        saveCards(`${card.name} 카드를 삭제했습니다.`);
+        drawCards();
+        $('open-add').focus({ preventScroll: true });
+      });
     };
+    $('delete-hint').textContent = '';
     $('delete-dialog').showModal();
   }
   $('delete-no').onclick = () => $('delete-dialog').close();
@@ -280,10 +303,13 @@
       draft.error = cardProblem(name, gotInput, card);
       error.textContent = draft.error;
       if (draft.error) return;
-      card.name = name;
-      card.got = gotInput.value;
-      saveCards(`${name} 카드를 수정했습니다.`);
-      closeEditor(card);
+      const got = gotInput.value;
+      keep(form, error, () => db.from('cards').update({ name, got: got || null }).eq('id', card.id).select('id'), () => {
+        card.name = name;
+        card.got = got;
+        saveCards(`${name} 카드를 수정했습니다.`);
+        closeEditor(card);
+      });
     };
     return form;
   }
@@ -463,7 +489,7 @@
     $('scrap-count').textContent = all.length;
     $('scrap-title').textContent = all.length ? `스크랩한 공고 ${all.length}건` : '스크랩한 공고가 없습니다';
     $('scrap-note').textContent = !all.length ? '검색 결과에서 공고 오른쪽 위의 "스크랩"을 누르면 여기에 모입니다.'
-      : `이 브라우저에만 저장됩니다.${over.length ? ` 마감된 공고 ${over.length}건은 맨 아래에 있습니다.` : ''}`;
+      : `${user ? '계정에 저장됩니다.' : '이 브라우저에만 저장됩니다.'}${over.length ? ` 마감된 공고 ${over.length}건은 맨 아래에 있습니다.` : ''}`;
     paged('scraps', [...open, ...over], Math.max(1, Math.min(page, Math.ceil(all.length / PER_PAGE))));
   }
 
@@ -474,13 +500,38 @@
 
   function setScraps(next, message, undo) {
     const page = Number($('scraps-pages').querySelector('[aria-current]')?.textContent ?? 1);
+    const added = next.filter((j) => !isSaved(j.id));
+    const removed = scraps.filter((j) => !next.some((n) => n.id === j.id));
     scraps = next;
-    const saved = save(SCRAPS, scraps);
+    const saved = user ? saveScraps(added, removed) : save(SCRAPS, scraps);
     drawScraps(page);
-    for (const b of document.querySelectorAll('#search-view .scrap')) b.setAttribute('aria-pressed', isSaved(b.dataset.id));
+    markSaved();
     $('scrap-status').textContent = saved ? message : '이 브라우저에서는 저장할 수 없어, 창을 닫으면 스크랩이 사라집니다.';
     $('scrap-undo').hidden = !undo;
     $('scrap-undo').onclick = undo ?? null;
+  }
+
+  // 스크랩은 화면을 먼저 바꾸고 계정에 차례대로 저장한다. 저장하지 못하면 그 공고만 원래대로 돌린다.
+  let saving = Promise.resolve();
+  function saveScraps(added, removed) {
+    const mine = user;
+    saving = saving.then(async () => {
+      if (mine !== user) return;
+      const results = await Promise.all([
+        added.length && db.from('scraps').upsert(added.map((job) => ({ job_id: job.id, job })), { onConflict: 'user_id,job_id', ignoreDuplicates: true }),
+        removed.length && db.from('scraps').delete().in('job_id', removed.map((j) => j.id)),
+      ]);
+      if (mine !== user || !results.some((r) => r?.error)) return;
+      scraps = [...scraps.filter((j) => !added.some((a) => a.id === j.id)), ...removed.filter((j) => !isSaved(j.id))];
+      drawScraps();
+      markSaved();
+      $('scrap-undo').hidden = true;
+      $('scrap-status').textContent = FAILED;
+    });
+    return true;
+  }
+  function markSaved() {
+    for (const b of document.querySelectorAll('#search-view .scrap')) b.setAttribute('aria-pressed', isSaved(b.dataset.id));
   }
 
   function toggleScrap(job) {
@@ -496,12 +547,196 @@
   }
 
   // 다른 탭에서 바꾼 스크랩을 이 탭에도 반영한다
-  addEventListener('storage', (e) => { if (e.key === SCRAPS || e.key === null) setScraps(load(SCRAPS, isScrap), ''); });
+  addEventListener('storage', (e) => { if (!user && (e.key === SCRAPS || e.key === null)) setScraps(load(SCRAPS, isScrap), ''); });
 
   drawHistory();
   drawCards();
   drawScraps();
   show('아직 검색하지 않았습니다', '위에서 자격증을 검색하거나 카드의 "일자리 찾기"를 눌러 주세요.');
-  setView(scraps.length ? 'scraps' : 'search');
-  $('result').hidden = !scraps.length;
+  openResult();
+  startAccount();
+
+  // 검색하기 전에는 스크랩한 공고가 있을 때만 결과 칸을 보여 준다
+  function openResult() {
+    if (selected) return;
+    setView(scraps.length ? 'scraps' : 'search');
+    $('result').hidden = !scraps.length;
+  }
+
+  // ── 계정: 로그인하면 카드와 스크랩을 데이터베이스에 저장한다 ──
+  async function startAccount() {
+    try {
+      const { url, key } = await (await fetch('/api/config')).json();
+      if (!url) return;
+      await new Promise((resolve, reject) => {
+        const script = el('script');
+        script.src = 'supabase.js';
+        script.onload = resolve;
+        script.onerror = reject;
+        document.head.append(script);
+      });
+      db = window.supabase.createClient(url, key);
+    } catch { return; } // 로그인을 쓸 수 없어도 검색과 브라우저 저장은 그대로 된다
+    $('account').hidden = false;
+    db.auth.onAuthStateChange((event, session) => { setTimeout(() => setUser(session?.user ?? null)); });
+    document.addEventListener('visibilitychange', () => {
+      if (user && !document.hidden) refresh();
+    });
+    drawAccount();
+  }
+
+  function drawAccount() {
+    $('open-login').hidden = Boolean(user);
+    $('logout').hidden = !user;
+    $('account-email').hidden = !user;
+    $('account-email').textContent = user?.email ?? '';
+    $('where').textContent = user ? '로그인한 계정에 저장되어 다른 기기에서도 볼 수 있습니다.'
+      : '지금은 이 브라우저에만 저장되며, 로그인하면 다른 기기에서도 볼 수 있습니다.';
+  }
+
+  async function setUser(next) {
+    if (next?.id === user?.id) return;
+    user = next;
+    draft = null;
+    if ($('delete-dialog').open) $('delete-dialog').close();
+    if ($('add-dialog').open) $('add-dialog').close();
+    cards = user ? [] : load(CARDS, (c) => typeof c?.name === 'string');
+    scraps = user ? [] : load(SCRAPS, isScrap);
+    clearNotice();
+    redraw();
+    drawAccount();
+    openResult();
+    $('open-add').disabled = Boolean(user);
+    $('cards-status').textContent = user ? '계정의 카드와 스크랩을 불러오고 있습니다.' : '';
+    if (!user) return;
+    const mine = user;
+    const ready = await pull();
+    if (mine !== user) return;
+    if (!ready) {
+      $('cards-status').textContent = '계정의 카드와 스크랩을 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로 고쳐 주세요.';
+      return;
+    }
+    const moved = await moveLocal();
+    if (mine !== user) return;
+    $('open-add').disabled = false;
+    $('cards-status').textContent = moved;
+    redraw();
+    openResult();
+  }
+
+  function redraw() {
+    drawCards();
+    drawScraps();
+    markSaved();
+  }
+
+  async function pull() {
+    const mine = user;
+    await saving;
+    const [c, s] = await Promise.all([
+      db.from('cards').select('id,name,got').order('id'),
+      db.from('scraps').select('job').order('id'),
+    ]);
+    if (mine !== user || c.error || s.error) return false;
+    cards = c.data.map((card) => ({ ...card, got: card.got ?? '' }));
+    scraps = s.data.map(({ job }) => job).filter(isScrap);
+    return true;
+  }
+
+  // 다른 기기에서 바꾼 내용을 불러온다. 입력하는 중이면 방해하지 않는다.
+  async function refresh() {
+    const busy = () => draft || document.querySelector('dialog[open]') || $('open-add').disabled;
+    if (busy()) return;
+    const before = [cards, scraps];
+    if (!await pull()) return;
+    if (busy()) [cards, scraps] = before;
+    else { redraw(); openResult(); }
+  }
+
+  // 로그인하기 전에 이 브라우저에 저장한 카드와 스크랩을 계정으로 옮긴다. 옮긴 뒤에만 브라우저에서 지운다.
+  async function moveLocal() {
+    const oldCards = load(CARDS, (c) => typeof c?.name === 'string' && !nameProblem(tidy(c.name)));
+    const oldScraps = load(SCRAPS, isScrap);
+    if (!oldCards.length && !oldScraps.length) return '';
+    const date = (c) => (readDate(c.got) && c.got <= todayText() ? c.got : null);
+    const fresh = oldCards.filter((c, i) => ![...cards, ...oldCards.slice(0, i)].some((d) => same(d.name, c.name)));
+    const freshScraps = oldScraps.filter((j) => !isSaved(j.id));
+    const dates = cards.flatMap((card) => {
+      const old = card.got ? null : oldCards.find((c) => same(c.name, card.name) && date(c));
+      return old ? [db.from('cards').update({ got: date(old) }).eq('id', card.id)] : [];
+    });
+    const mine = user;
+    const results = await Promise.all([
+      ...dates,
+      fresh.length && db.from('cards').upsert(fresh.map((c) => ({ name: tidy(c.name), got: date(c) })), { onConflict: 'user_id,name_key', ignoreDuplicates: true }),
+      freshScraps.length && db.from('scraps').upsert(freshScraps.map((job) => ({ job_id: job.id, job })), { onConflict: 'user_id,job_id', ignoreDuplicates: true }),
+    ]);
+    if (mine !== user) return '';
+    if (results.some((r) => r?.error) || !await pull()) return '이 브라우저에 있던 카드와 스크랩을 계정으로 옮기지 못했습니다. 다음에 앱을 열 때 다시 옮깁니다.';
+    const left = load(CARDS, (c) => typeof c?.name === 'string' && nameProblem(tidy(c.name))); // 규칙에 맞지 않는 예전 이름
+    if (left.length) save(CARDS, left);
+    else localStorage.removeItem(CARDS);
+    localStorage.removeItem(SCRAPS);
+    const parts = [oldCards.length && `카드 ${oldCards.length}개`, oldScraps.length && `스크랩 ${oldScraps.length}건`].filter(Boolean);
+    return `이 브라우저에 있던 ${parts.join('와 ')}${oldScraps.length ? '을' : '를'} 계정으로 옮겼습니다.`;
+  }
+
+  // ── 로그인 팝업 ──
+  let joining = false;
+  function setJoining(value) {
+    joining = value;
+    $('login-title').textContent = $('login-submit').textContent = joining ? '회원가입' : '로그인';
+    $('login-text').textContent = joining
+      ? '비밀번호를 잊으면 다시 찾을 수 없으니 꼭 기억해 주세요. 이메일은 로그인에만 씁니다.'
+      : '로그인하면 휴대폰과 PC 어디에서나 내 자격증과 스크랩을 볼 수 있습니다.';
+    $('login-switch').textContent = joining ? '이미 계정이 있습니다. 로그인하기' : '처음 오셨나요? 회원가입하기';
+    $('password-rule').hidden = !joining;
+    $('password').autocomplete = joining ? 'new-password' : 'current-password';
+    $('login-hint').textContent = '';
+  }
+  $('open-login').onclick = () => {
+    $('login').reset();
+    setJoining(false);
+    $('login-dialog').showModal();
+    $('email').focus();
+  };
+  $('login-switch').onclick = () => setJoining(!joining);
+  $('close-login').onclick = () => $('login-dialog').close();
+  $('logout').onclick = async () => {
+    await saving; // 저장 중인 스크랩을 마친 뒤에 나간다
+    await db.auth.signOut({ scope: 'local' }); // 다른 기기의 로그인은 그대로 둔다
+    $('open-login').focus({ preventScroll: true });
+  };
+
+  function loginProblem(error) {
+    return {
+      invalid_credentials: '이메일이나 비밀번호가 맞지 않습니다.',
+      user_already_exists: '이미 가입한 이메일입니다. 로그인해 주세요.',
+      email_exists: '이미 가입한 이메일입니다. 로그인해 주세요.',
+      weak_password: '더 어려운 비밀번호를 입력해 주세요.',
+      email_address_invalid: '사용할 수 없는 이메일입니다.',
+      email_not_confirmed: '이메일 확인이 끝나지 않은 계정입니다.',
+      email_address_not_authorized: '지금은 이 이메일로 가입할 수 없습니다.',
+      over_email_send_rate_limit: '가입 요청이 많습니다. 한 시간 뒤에 다시 시도해 주세요.',
+      over_request_rate_limit: '요청이 많습니다. 잠시 뒤에 다시 시도해 주세요.',
+    }[error.code] ?? `${joining ? '가입' : '로그인'}하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.`;
+  }
+
+  $('login').onsubmit = async (e) => {
+    e.preventDefault();
+    const hint = $('login-hint');
+    const email = $('email').value.trim();
+    const password = $('password').value;
+    hint.textContent = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? '이메일을 다시 확인해 주세요.'
+      : !password ? '비밀번호를 입력해 주세요.'
+      : joining && password.length < 8 ? '비밀번호를 8글자 이상 입력해 주세요.' : '';
+    if (hint.textContent) return;
+    $('login-submit').disabled = true;
+    const { data, error } = await (joining ? db.auth.signUp({ email, password }) : db.auth.signInWithPassword({ email, password }));
+    $('login-submit').disabled = false;
+    if (error) hint.textContent = loginProblem(error);
+    else if (!data.session) hint.textContent = '가입 확인 메일을 보냈습니다. 메일의 링크를 누른 뒤 로그인해 주세요.';
+    else $('login-dialog').close();
+    $('password').value = '';
+  };
 }

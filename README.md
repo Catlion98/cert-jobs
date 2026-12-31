@@ -7,5 +7,6 @@
 1. [Node.js](https://nodejs.org) 22 이상을 설치합니다.
 2. 이 폴더에서 `npm start`를 실행하고 http://localhost:3000 을 엽니다. 따로 설치할 패키지는 없습니다.
 3. 실제 공고를 보려면 `.env.example`을 `.env`로 복사하고, 공공데이터포털 인증키를 `DATA_GO_KR_KEY=` 뒤에 넣은 뒤 다시 실행합니다. 비워 두면 예시 데이터로 동작합니다.
+4. 로그인 기능을 쓰려면 Supabase 프로젝트에서 [supabase/schema.sql](supabase/schema.sql)을 실행하고, `.env`에 프로젝트 주소와 공개용 키를 넣습니다. 비워 두면 로그인 버튼 없이 브라우저에만 저장합니다.
 
 검색 규칙 테스트는 `npm test`로 실행합니다.

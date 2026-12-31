@@ -11,7 +11,14 @@
 <body>
 <header>
   <div class="wrap">
-    <h1>자격증 공고 모음</h1>
+    <div id="top">
+      <h1>자격증 공고 모음</h1>
+      <div id="account" hidden>
+        <span id="account-email" hidden></span>
+        <button type="button" id="open-login" aria-haspopup="dialog">로그인</button>
+        <button type="button" id="logout" hidden>로그아웃</button>
+      </div>
+    </div>
     <form id="search" novalidate>
       <label for="query">자격증으로 일자리 검색하기</label>
       <div class="row">
@@ -32,7 +39,7 @@
 <main class="wrap">
   <section aria-labelledby="cards-title">
     <h2 id="cards-title">나의 자격증</h2>
-    <p class="intro">가지고 있는 자격증을 등록하면 카드로 보관됩니다.</p>
+    <p class="intro">가지고 있는 자격증을 등록하면 카드로 보관됩니다. <span id="where"></span></p>
     <button type="button" id="open-add" aria-haspopup="dialog">자격증 등록</button>
     <p id="cards-status" class="hint" role="status"></p>
     <ul id="cards"></ul>
@@ -85,9 +92,26 @@
     </div>
   </form>
 </dialog>
+<dialog id="login-dialog" aria-labelledby="login-title">
+  <form id="login" novalidate>
+    <h2 id="login-title">로그인</h2>
+    <p id="login-text"></p>
+    <label for="email">이메일</label>
+    <input id="email" name="email" type="email" maxlength="254" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="login-hint">
+    <label for="password">비밀번호 <span id="password-rule">(8글자 이상)</span></label>
+    <input id="password" name="password" type="password" maxlength="72" autocomplete="current-password" aria-describedby="login-hint">
+    <p id="login-hint" class="error" role="alert"></p>
+    <div class="buttons">
+      <button type="submit" class="save" id="login-submit">로그인</button>
+      <button type="button" id="close-login">취소</button>
+    </div>
+    <button type="button" id="login-switch"></button>
+  </form>
+</dialog>
 <dialog id="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-text">
   <h2 id="delete-title">정말 삭제하시겠습니까?</h2>
   <p id="delete-text">"<span id="delete-name"></span>" 카드와 취득일이 삭제됩니다.</p>
+  <p id="delete-hint" class="error" role="alert"></p>
   <div class="buttons">
     <button type="button" id="delete-no" autofocus>취소</button>
     <button type="button" id="delete-yes" class="remove">삭제</button>

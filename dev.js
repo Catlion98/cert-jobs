@@ -2,7 +2,8 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import handler from './api/jobs.js';
+import jobs from './api/jobs.js';
+import config from './api/config.js';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
@@ -11,13 +12,15 @@ const FILES = {
   '/style.css': ['style.css', 'text/css'],
   '/certs.js': ['certs.js', 'text/javascript'],
   '/app.js': ['app.js', 'text/javascript'],
+  '/supabase.js': ['supabase.js', 'text/javascript'],
   '/gov-logo.png': ['gov-logo.png', 'image/png'],
 };
 const port = process.env.PORT || 3000;
 
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
-  if (pathname === '/api/jobs') return handler(req, res);
+  if (pathname === '/api/jobs') return jobs(req, res);
+  if (pathname === '/api/config') return config(req, res);
   const file = FILES[pathname];
   if (!file) { res.statusCode = 404; return res.end('Not found'); }
   res.setHeader('Content-Type', `${file[1]}; charset=utf-8`);
