@@ -1,4 +1,4 @@
-import { search, searchRelated, squash } from '../lib/match.js';
+import { open, search, searchRelated, squash } from '../lib/match.js';
 import { samplePostings } from '../lib/sample.js';
 import { getPostings } from '../lib/alio.js';
 
@@ -17,7 +17,7 @@ export default async function handler(req, res) {
   const key = process.env.DATA_GO_KR_KEY?.trim();
   try {
     const postings = key ? await getPostings(key) : samplePostings();
-    return send(200, { source: key ? 'live' : 'sample', jobs: search(postings, cert), related: searchRelated(postings, cert) });
+    return send(200, { source: key ? 'live' : 'sample', jobs: search(postings, cert), related: searchRelated(postings, cert), total: open(postings).length });
   } catch (err) {
     console.error('공고를 받아 오지 못했습니다:', err.message);
     return send(502, { error: '공고를 받아 오지 못했습니다. 잠시 뒤에 다시 눌러 주세요.' });

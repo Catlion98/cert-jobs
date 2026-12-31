@@ -324,13 +324,39 @@
     return body;
   });
 
+  const PER_PAGE = 10; // 한 페이지에 보여 줄 공고 수
+  const PER_GROUP = 10; // 한 번에 보여 줄 페이지 번호 수
+
+  function paged(id, jobs, page = 1) {
+    const last = Math.ceil(jobs.length / PER_PAGE);
+    const start = Math.floor((page - 1) / PER_GROUP) * PER_GROUP + 1;
+    const end = Math.min(last, start + PER_GROUP - 1);
+    const pages = $(`${id}-pages`);
+    const go = (to) => () => {
+      paged(id, jobs, to);
+      pages.querySelector('[aria-current]').focus({ preventScroll: true });
+      $(id).scrollIntoView();
+    };
+    $(id).replaceChildren(...jobs.slice((page - 1) * PER_PAGE, page * PER_PAGE).map(jobRow));
+    pages.hidden = last < 2;
+    pages.replaceChildren();
+    if (last < 2) return;
+    if (start > 1) pages.append(button('', '이전', go(start - 1), `이전 ${PER_GROUP}페이지`));
+    for (let n = start; n <= end; n++) {
+      const b = button('', n, go(n), `${n}페이지`);
+      if (n === page) b.setAttribute('aria-current', 'page');
+      pages.append(b);
+    }
+    if (end < last) pages.append(button('', '다음', go(end + 1), `다음 ${PER_GROUP}페이지`));
+  }
+
   function show(title, note = '', jobs = [], related = []) {
     $('title').textContent = title;
     $('note').textContent = note;
-    $('jobs').replaceChildren(...jobs.map(jobRow));
+    paged('jobs', jobs);
     $('related').hidden = !related.length;
     $('related-title').textContent = `관련 공고 ${related.length}건`;
-    $('related-jobs').replaceChildren(...related.map(jobRow));
+    paged('related-jobs', related);
   }
 
   async function showJobs(cert) {
@@ -347,11 +373,11 @@
       $('result').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
     };
     try {
-      const { source, jobs, related = [] } = await fetchJobs(cert);
+      const { source, jobs, related = [], total } = await fetchJobs(cert);
       if (mine !== turn) return;
       $('sample').hidden = source !== 'sample';
-      if (jobs.length) show(`${cert} 공고 ${jobs.length}건`, '마감일이 가까운 순서입니다.', jobs, related);
-      else show('찾은 공고가 없습니다', `접수 중인 공공기관 공고 가운데 "${cert}"이(가) 그대로 적힌 공고가 없습니다.`, [], related);
+      if (jobs.length) show(`${cert} 공고 ${jobs.length}건`, `접수 중인 공공기관 공고${total ? ` ${total.toLocaleString('ko')}건` : ''}에서 찾았고, 마감일이 가까운 순서입니다.`, jobs, related);
+      else show('찾은 공고가 없습니다', `접수 중인 공공기관 공고${total ? ` ${total.toLocaleString('ko')}건` : ''} 가운데 "${cert}"이(가) 그대로 적힌 공고가 없습니다.`, [], related);
     } catch (err) {
       if (mine !== turn) return;
       $('sample').hidden = true;

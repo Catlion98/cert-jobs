@@ -80,6 +80,10 @@ input::-webkit-date-and-time-value{text-align:left}
 .jobs li{border-bottom:1px solid var(--line)}
 .jobs a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:18px 0;color:inherit;text-decoration:none}
 .jobs a:hover .t{text-decoration:underline}
+.jobs{scroll-margin-top:16px}
+.pages{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:18px}
+.pages button{min-width:44px;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit}
+.pages [aria-current]{border-color:var(--band);background:var(--band);color:#fff;font-weight:700}
 #related{margin-top:36px}#related h3{font-size:20px;line-height:1.35}#related p{color:var(--soft)}
 .org{font-size:19px;font-weight:800}
 .due{font-weight:700;text-align:right;white-space:nowrap}.due.hot{color:var(--hot)}
