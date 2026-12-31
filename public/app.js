@@ -74,8 +74,17 @@
         li.id = `${id}-option-${i}`;
         li.setAttribute('role', 'option');
         li.setAttribute('aria-selected', i === active);
-        li.onpointerdown = (e) => e.preventDefault(); // 누르는 동안 입력칸의 초점을 유지한다
+        li.onmousedown = (e) => e.preventDefault(); // 누르는 동안 입력칸의 초점을 유지한다
         li.onclick = () => complete(name);
+        // 휴대폰에서는 click보다 먼저 초점이 빠질 수 있어, 손가락을 떼는 순간에 바로 고른다
+        let from = null;
+        li.ontouchstart = (e) => { from = e.touches.length === 1 ? e.touches[0] : null; };
+        li.ontouchend = (e) => {
+          const to = e.changedTouches[0];
+          if (!from || Math.hypot(to.clientX - from.clientX, to.clientY - from.clientY) > 10) return; // 목록을 민 것
+          e.preventDefault(); // 목록이 닫힌 자리의 다른 버튼이 눌리지 않게 한다
+          complete(name);
+        };
         return li;
       }));
       box.hidden = !options.length;
@@ -87,6 +96,7 @@
     };
     const close = () => { options = []; active = -1; draw(); };
     const complete = (name) => {
+      input.blur(); // 조합 중이던 한글을 먼저 끝내야 고른 이름이 덮어써지지 않는다
       input.value = name;
       close();
       input.focus();
@@ -99,7 +109,8 @@
       options = suggest(input.value);
       draw();
     };
-    input.onblur = close;
+    // 바로 닫으면 추천을 누르는 도중에 목록이 사라질 수 있어 조금 기다린다
+    input.onblur = () => setTimeout(() => { if (document.activeElement !== input) close(); }, 200);
     input.onkeydown = (e) => {
       if (e.isComposing || !options.length) return; // 한글 조합 중에는 글자 입력을 방해하지 않는다
       const n = options.length;
@@ -192,10 +203,13 @@
     return body;
   });
 
-  function show(title, note = '', jobs = []) {
+  function show(title, note = '', jobs = [], related = []) {
     $('title').textContent = title;
     $('note').textContent = note;
     $('jobs').replaceChildren(...jobs.map(jobRow));
+    $('related').hidden = !related.length;
+    $('related-title').textContent = `관련 공고 ${related.length}건`;
+    $('related-jobs').replaceChildren(...related.map(jobRow));
   }
 
   async function showJobs(cert) {
@@ -212,11 +226,11 @@
       $('result').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' });
     };
     try {
-      const { source, jobs } = await fetchJobs(cert);
+      const { source, jobs, related = [] } = await fetchJobs(cert);
       if (mine !== turn) return;
       $('sample').hidden = source !== 'sample';
-      if (jobs.length) show(`${cert} 공고 ${jobs.length}건`, '마감일이 가까운 순서입니다.', jobs);
-      else show('찾은 공고가 없습니다', `접수 중인 공공기관 공고 가운데 "${cert}"이(가) 적힌 공고가 없습니다.`);
+      if (jobs.length) show(`${cert} 공고 ${jobs.length}건`, '마감일이 가까운 순서입니다.', jobs, related);
+      else show('찾은 공고가 없습니다', `접수 중인 공공기관 공고 가운데 "${cert}"이(가) 그대로 적힌 공고가 없습니다.`, [], related);
     } catch (err) {
       if (mine !== turn) return;
       $('sample').hidden = true;

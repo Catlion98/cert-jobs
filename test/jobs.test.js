@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { search, mentionsIn } from '../lib/match.js';
+import { search, searchRelated, mentionsIn } from '../lib/match.js';
 import { samplePostings } from '../lib/sample.js';
 import { fetchPostings } from '../lib/alio.js';
 
@@ -47,4 +47,31 @@ test('거절 이유는 남기고 키는 남기지 않는다', async () => {
     assert.ok(!err.message.includes(key));
     return true;
   });
+});
+
+test('분야와 등급을 나누어 적은 공고를 관련 공고로 찾는다', () => {
+  const mark = (line, cert) => searchRelated([{ id: 1, deadline: '', qualification: line }], cert)[0]?.mentions[0].match;
+  const yes = [
+    ['- [필수 자격] 기계 또는 전기 분야 기사 이상 자격 보유자(1개 이상)', '전기기사', '전기 분야 기사'],
+    ['기사(기계, 전기) 소지자', '전기기사', '기사(기계, 전기'],
+    ['② 기사:일반기계·건축설비·용접 분야', '건축설비기사', '기사:일반기계·건축설비'],
+    ['전기(산업)기사 자격증 소지자', '전기기사', '전기(산업)기사'],
+    ['전기(산업)기사 자격증 소지자', '전기산업기사', '전기(산업)기사'],
+    ['전기산업기사 이상', '전기기사', '전기산업기사'],
+    ['건축·전기 분야 기능사 자격', '건축기능사', '건축·전기 분야 기능사'],
+  ];
+  for (const [line, cert, want] of yes) assert.equal(mark(line, cert), want, `${cert}: ${line}`);
+  const no = [
+    ['전기 분야 기사 자격', '전기산업기사'], // 더 높은 등급만 인정한다
+    ['전기산업기사 자격증 소지자', '전기기사'], // "이상"이 없다
+    ['전기공사 분야 기사', '전기기사'],
+    ['전기 업무 경력자, 정보처리기사 소지자', '전기기사'],
+    ['전기자동차 운전기사', '전기기사'],
+    ['해당 분야 기사 자격증 소지자', '전기기사'],
+    ['간호 분야 경력자', '간호사'],
+  ];
+  for (const [line, cert] of no) assert.equal(mark(line, cert), undefined, `${cert}: ${line}`);
+});
+test('이름이 그대로 적힌 공고는 관련 공고에 다시 넣지 않는다', () => {
+  assert.deepEqual(searchRelated(samplePostings(), '전기기사').map((j) => j.org), ['예시발전']);
 });
