@@ -16,7 +16,7 @@ h2{font-size:22px;line-height:1.35;letter-spacing:-.01em}
 .row{display:flex;gap:8px;max-width:520px}
 .row button{height:48px;padding:0 22px;border:0;border-radius:8px;background:#ffd34d;color:#151a2b;font-weight:700}
 .field{flex:1;position:relative}
-input{width:100%;height:48px;padding:0 14px;border:1.5px solid #8089a6;border-radius:8px;background:#fff;color:#151a2b}
+input{color-scheme:light;width:100%;height:48px;padding:0 14px;border:1.5px solid #8089a6;border-radius:8px;background:#fff;color:#151a2b}
 input::placeholder{color:#6a7188}
 .field ul{position:absolute;z-index:1;inset:calc(100% + 4px) 0 auto;max-height:336px;overflow-y:auto;border-radius:8px;background:#fff;color:#151a2b;box-shadow:0 8px 28px #0006}
 .field li{min-height:44px;padding:9px 14px;cursor:pointer}
@@ -38,9 +38,15 @@ header .hint{color:#ffe9a6}
 main{flex:1;padding-block:28px 48px}
 
 /* 나의 자격증 카드 */
-#add label{display:block;margin:2px 0 10px;color:var(--soft)}
-#add .hint{color:var(--soft)}
+.intro,#cards-status{color:var(--soft)}
+#open-add{width:100%;min-height:52px;margin-top:12px;border:0;border-radius:10px;background:#ffd34d;color:#151a2b;font-size:17px;font-weight:700}
+#add-dialog{width:min(440px,calc(100% - 32px));max-height:calc(100dvh - 32px);margin:auto;padding:22px 20px;border:0;border-radius:16px;background:var(--bg);color:var(--ink);overflow-y:auto}
+#add-dialog::backdrop{background:#0009}
+#add label{display:block;margin:16px 0 6px;font-weight:600}#add label span{font-weight:400;font-size:14px;color:var(--soft)}
+#add .field ul{position:static;margin-top:4px;max-height:220px;border:1px solid #8089a6;box-shadow:none}
+#add .error{margin-top:10px}#add .buttons{margin-top:18px}#add .buttons button{flex:1;min-height:48px}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px;margin-top:10px}
+#cards-note{margin-top:12px;font-size:14px;color:var(--soft)}#cards:empty+#cards-note{display:none}
 #cards li{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);box-shadow:0 3px 12px light-dark(#1b2f8722,#0006)}
 #cards li.on{outline:3px solid var(--link);outline-offset:2px}
 #cards .face{position:relative;flex:1;display:flex;flex-direction:column;min-height:148px;padding:14px 18px 16px;background:linear-gradient(125deg,light-dark(#eaf0ff,#26304f),light-dark(#cfdcff,#1d2745))}
@@ -49,18 +55,18 @@ main{flex:1;padding-block:28px 48px}
 #cards .since{margin-top:14px;padding-right:52px;font-weight:700}
 #cards .date{padding-right:52px;font-size:14px;color:light-dark(#475072,#b4bcd6)}
 #cards h3+.date{margin-top:14px}
-#cards .flag{position:absolute;top:14px;right:14px;line-height:0;box-shadow:0 0 0 1px #0003}
+#cards .logo{position:absolute;top:12px;right:12px;border-radius:4px}
 #cards .edit{position:absolute;right:8px;bottom:8px;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--link)}
 #cards .edit:hover{background:light-dark(#fff9,#fff2)}
 #cards .editor label{margin:0 0 10px;color:inherit;font-size:14px;font-weight:600}
-#cards .editor input{display:block;height:44px;margin-top:4px;font-size:16px;font-weight:400;color-scheme:light}
-#cards .editor input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
-#cards .editor input::-webkit-date-and-time-value{text-align:left}
-#cards .error{color:var(--hot);font-size:14px;font-weight:600}#cards .error:empty{display:none}
-#cards .buttons{display:flex;gap:8px;margin-top:8px}
-#cards .buttons button{min-height:44px;padding:0 14px;border:1.5px solid var(--link);border-radius:8px;background:none;color:var(--link);font-weight:700;white-space:nowrap}
-#cards .buttons .save{border-color:var(--band);background:var(--band);color:#fff}
-#cards .buttons .remove{margin-left:auto;border-color:var(--hot);color:var(--hot)}
+#cards .editor input{display:block;height:44px;margin-top:4px;font-size:16px;font-weight:400}
+input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
+.error{color:var(--hot);font-size:14px;font-weight:600}.error:empty{display:none}
+.buttons{display:flex;gap:8px;margin-top:8px}
+.buttons button{min-height:44px;padding:0 14px;border:1.5px solid var(--link);border-radius:8px;background:none;color:var(--link);font-weight:700;white-space:nowrap}
+.buttons .save{border-color:var(--band);background:var(--band);color:#fff}
+.buttons .remove{margin-left:auto;border-color:var(--hot);color:var(--hot)}
 #cards .find{min-height:50px;border:0;background:var(--band);color:#fff;font-weight:700}
 #cards .find:hover{text-decoration:underline}
 

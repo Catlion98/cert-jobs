@@ -32,18 +32,11 @@
 <main class="wrap">
   <section aria-labelledby="cards-title">
     <h2 id="cards-title">나의 자격증</h2>
-    <form id="add" novalidate>
-      <label for="name">가지고 있는 자격증을 등록하면 카드로 보관됩니다.</label>
-      <div class="row">
-        <div class="field">
-          <input id="name" type="text" maxlength="40" autocomplete="off" placeholder="예: 정보처리기사" aria-describedby="name-hint">
-          <ul id="name-options" hidden></ul>
-        </div>
-        <button type="submit">등록</button>
-      </div>
-      <p id="name-hint" class="hint" role="status"></p>
-    </form>
+    <p class="intro">가지고 있는 자격증을 등록하면 카드로 보관됩니다.</p>
+    <button type="button" id="open-add" aria-haspopup="dialog">자격증 등록</button>
+    <p id="cards-status" class="hint" role="status"></p>
     <ul id="cards"></ul>
+    <p id="cards-note">카드는 직접 등록한 정보이며 공식 자격증이 아닙니다.</p>
   </section>
   <section id="result" aria-labelledby="title" hidden>
     <p id="sample" hidden>지금 보이는 공고는 지어낸 예시 데이터입니다. 공고를 누르면 잡알리오 첫 화면이 열립니다.</p>
@@ -60,11 +53,29 @@
     </section>
   </section>
 </main>
+<dialog id="add-dialog" aria-labelledby="add-title">
+  <form id="add" novalidate>
+    <h2 id="add-title">자격증 등록</h2>
+    <label for="name">자격증 이름</label>
+    <div class="field">
+      <input id="name" type="text" maxlength="40" autocomplete="off" placeholder="예: 정보처리기사" aria-describedby="name-hint">
+      <ul id="name-options" hidden></ul>
+    </div>
+    <label for="got">취득일 <span>(나중에 입력해도 됩니다)</span></label>
+    <input id="got" type="date" aria-describedby="name-hint">
+    <p id="name-hint" class="error" role="alert"></p>
+    <div class="buttons">
+      <button type="submit" class="save">저장</button>
+      <button type="button" id="close-add">취소</button>
+    </div>
+  </form>
+</dialog>
 <footer>
   <div class="wrap">
     <p>이 목록은 공공기관 공고입니다. 민간 기업 공고는 "고용24에서 더 보기"에서 확인하세요.</p>
     <p>지원하기 전에 원문 공고를 꼭 확인하세요.</p>
     <p>데이터 출처: <a href="https://www.data.go.kr/data/15125273/openapi.do" target="_blank" rel="noopener">공공데이터포털, 재정경제부 공공기관 채용정보</a></p>
+    <p>정부상징 출처: <a href="https://www.mcst.go.kr/site/s_about/intro/symbol.jsp" target="_blank" rel="noopener">문화체육관광부</a> (공공누리 4유형). 이 앱은 정부가 운영하거나 인증한 서비스가 아닙니다.</p>
   </div>
 </footer>
 <script src="certs.js"></script>

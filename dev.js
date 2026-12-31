@@ -11,6 +11,7 @@ const FILES = {
   '/style.css': ['style.css', 'text/css'],
   '/certs.js': ['certs.js', 'text/javascript'],
   '/app.js': ['app.js', 'text/javascript'],
+  '/gov-logo.png': ['gov-logo.png', 'image/png'],
 };
 const port = process.env.PORT || 3000;
 

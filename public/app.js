@@ -33,6 +33,7 @@
   let selected = null;
   const same = (a, b) => squash(a) === squash(b);
 
+  const tidy = (name) => name.trim().replace(/\s+/g, ' ');
   function nameProblem(name) {
     const length = squash(name).length;
     return length < 2 ? '자격증 이름을 두 글자 이상 입력해 주세요.'
@@ -41,7 +42,7 @@
 
   // 입력한 이름을 다듬는다. 쓸 수 없는 이름이면 안내 문구를 보여 주고 null을 돌려준다.
   function readName(id) {
-    const name = $(id).value.trim().replace(/\s+/g, ' ');
+    const name = tidy($(id).value);
     const problem = nameProblem(name);
     $(`${id}-hint`).textContent = problem;
     return problem ? null : name;
@@ -120,7 +121,7 @@
       const n = options.length;
       if (e.key === 'ArrowDown') active = (active + 1) % n;
       else if (e.key === 'ArrowUp') active = (active <= 0 ? n : active) - 1;
-      else if (e.key === 'Escape') return close();
+      else if (e.key === 'Escape') { e.preventDefault(); return close(); } // 팝업은 닫지 않고 목록만 닫는다
       else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); return complete(options[active]); }
       else return;
       e.preventDefault();
@@ -159,21 +160,26 @@
 
   // ── 나의 자격증 카드 ──
   const closeName = autocomplete('name');
+  $('open-add').onclick = () => {
+    $('add').reset();
+    $('name-hint').textContent = '';
+    $('got').max = todayText();
+    $('add-dialog').showModal();
+    $('name').focus();
+  };
+  $('close-add').onclick = () => $('add-dialog').close();
+  $('add-dialog').onclose = () => { closeName(); $('open-add').focus(); };
   $('add').onsubmit = (e) => {
     e.preventDefault();
     closeName();
-    const name = readName('name');
-    if (!name) return;
-    if (cards.some((c) => same(c.name, name))) {
-      $('name-hint').textContent = '이미 등록한 자격증입니다.';
-      return;
-    }
-    cards.push({ name, got: '' });
-    $('name').value = '';
-    $('name-hint').textContent = save(CARDS, cards)
-      ? `${name} 카드를 등록했습니다.`
-      : '이 브라우저에서는 저장할 수 없어, 창을 닫으면 카드가 사라집니다.';
+    const name = tidy($('name').value);
+    const problem = cardProblem(name, $('got'));
+    $('name-hint').textContent = problem;
+    if (problem) return;
+    cards.push({ name, got: $('got').value });
+    saveCards(`${name} 카드를 등록했습니다.`);
     drawCards();
+    $('add-dialog').close();
   };
 
   let draft = null; // 수정 중인 카드와 아직 저장하지 않은 값: { card, name, got, error }
@@ -183,6 +189,18 @@
     const [, y, m, d] = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text ?? '')?.map(Number) ?? [];
     const date = new Date(y, m - 1, d);
     return y >= 1900 && date.getMonth() === m - 1 && date.getDate() === d ? date : null;
+  }
+  const todayText = () => {
+    const d = new Date();
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+  };
+  // 등록하거나 수정할 값에 문제가 있으면 안내 문구를 돌려준다. card는 수정 중인 카드이다.
+  function cardProblem(name, dateInput, card) {
+    const got = readDate(dateInput.value);
+    return nameProblem(name)
+      || (cards.some((c) => c !== card && same(c.name, name)) ? '이미 등록한 자격증입니다.' : '')
+      || (dateInput.validity.badInput || (dateInput.value && !got) ? '취득일을 다시 확인해 주세요.' : '')
+      || (got > new Date() ? '취득일은 오늘이나 지난 날짜로 입력해 주세요.' : '');
   }
   const dotted = (d) => `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
 
@@ -199,7 +217,7 @@
   }
 
   function saveCards(message) {
-    $('name-hint').textContent = save(CARDS, cards)
+    $('cards-status').textContent = save(CARDS, cards)
       ? message : '이 브라우저에서는 저장할 수 없어, 창을 닫으면 바뀐 내용이 사라집니다.';
   }
 
@@ -225,8 +243,7 @@
     nameInput.maxLength = 40;
     nameInput.autocomplete = 'off';
     const [gotBox, gotInput] = field('취득일', 'got', 'date');
-    const now = new Date();
-    gotInput.max = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    gotInput.max = todayText();
     const error = el('p', 'error', draft.error);
     error.setAttribute('role', 'alert');
     const submit = el('button', 'save', '저장');
@@ -245,12 +262,8 @@
     form.append(nameBox, gotBox, error, buttons);
     form.onsubmit = (e) => {
       e.preventDefault();
-      const name = nameInput.value.trim().replace(/\s+/g, ' ');
-      const got = readDate(gotInput.value);
-      draft.error = nameProblem(name)
-        || (cards.some((c) => c !== card && same(c.name, name)) ? '이미 등록한 자격증입니다.' : '')
-        || (gotInput.validity.badInput || (gotInput.value && !got) ? '취득일을 다시 확인해 주세요.' : '')
-        || (got > new Date() ? '취득일은 오늘이나 지난 날짜로 입력해 주세요.' : '');
+      const name = tidy(nameInput.value);
+      draft.error = cardProblem(name, gotInput, card);
       error.textContent = draft.error;
       if (draft.error) return;
       card.name = name;
@@ -265,12 +278,6 @@
   const plain = (name) => squash(name).replace(/\(.*?\)/g, '').replace(/\d급$/, '');
   const national = new Set((window.CERTS ?? []).map(plain));
   for (const name of window.NOT_NATIONAL ?? []) national.delete(plain(name));
-
-  // 태극기: 가로세로 3:2, 태극 지름은 세로의 1/2. 건·곤·감·리는 대각선 위에 놓는다.
-  const FLAG = `<svg viewBox="-36 -24 72 48" width="48" height="32" role="img" aria-label="태극기"><path fill="#fff" d="M-36-24h72v48h-72z"/>
-    <g transform="rotate(-56.30993)"><circle r="12" fill="#cd2e3a"/><path fill="#0047a0" d="M0-12A6 6 0 0 0 0 0A6 6 0 0 1 0 12A12 12 0 0 1 0-12z"/>
-    <path stroke="#000" stroke-width="2" d="M-6-25H6M-6-22H6M-6-19H6M-6 19H6M-6 22H6M-6 25H6"/><path stroke="#fff" d="M0 17.5v9"/></g>
-    <g transform="rotate(-123.69007)"><path stroke="#000" stroke-width="2" d="M-6-25H6M-6-22H6M-6-19H6M-6 19H6M-6 22H6M-6 25H6"/><path stroke="#fff" d="M0-23.2v2.4M0 17.8v2.4M0 23.8v2.4"/></g></svg>`;
 
   const PENCIL = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M14.5 6l3.5 3.5"/></svg>';
 
@@ -292,9 +299,12 @@
       const isNational = national.has(plain(card.name));
       face.append(el('span', 'kind', isNational ? '국가자격' : '나의 자격증'), el('h3', '', card.name));
       if (isNational) {
-        const flag = el('span', 'flag');
-        flag.innerHTML = FLAG;
-        face.append(flag);
+        const logo = el('img', 'logo'); // 정부상징 원본. 모양과 색을 바꾸지 않고 흰 여백까지 함께 쓴다
+        logo.src = 'gov-logo.png';
+        logo.alt = '대한민국정부';
+        logo.width = 95;
+        logo.height = 33;
+        face.append(logo);
       }
       if (got) face.append(el('span', 'since', timeSince(got)), el('span', 'date', `${dotted(got)} 취득`));
       else face.append(el('span', 'date', '취득일을 입력해 보세요'));
