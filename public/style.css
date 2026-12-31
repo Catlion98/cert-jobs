@@ -44,11 +44,22 @@ main{flex:1;padding-block:28px 48px}
 #cards li{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);box-shadow:0 3px 12px light-dark(#1b2f8722,#0006)}
 #cards li.on{outline:3px solid var(--link);outline-offset:2px}
 #cards .face{position:relative;flex:1;display:flex;flex-direction:column;min-height:148px;padding:14px 18px 16px;background:linear-gradient(125deg,light-dark(#eaf0ff,#26304f),light-dark(#cfdcff,#1d2745))}
-#cards .face::after{content:"";position:absolute;right:18px;bottom:16px;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle,#f3b91f 0 34%,#fff0b8 35% 46%,#e0a30c 47%)}
 #cards .kind{font-size:14px;font-weight:600;color:var(--link)}
 #cards h3{margin:12px 0 auto;padding-right:8px;font-size:22px;line-height:1.3;font-weight:800;letter-spacing:-.01em}
-#cards .date{margin-top:14px;padding-right:52px;font-size:14px;color:light-dark(#475072,#b4bcd6)}
-#cards .del{position:absolute;top:4px;right:4px;width:44px;height:44px;border:0;background:none;color:light-dark(#475072,#b4bcd6);font-size:20px;line-height:1}
+#cards .since{margin-top:14px;padding-right:52px;font-weight:700}
+#cards .date{padding-right:52px;font-size:14px;color:light-dark(#475072,#b4bcd6)}
+#cards h3+.date{margin-top:14px}
+#cards .edit{position:absolute;right:8px;bottom:8px;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--link)}
+#cards .edit:hover{background:light-dark(#fff9,#fff2)}
+#cards .editor label{margin:0 0 10px;color:inherit;font-size:14px;font-weight:600}
+#cards .editor input{display:block;height:44px;margin-top:4px;font-size:16px;font-weight:400;color-scheme:light}
+#cards .editor input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}
+#cards .editor input::-webkit-date-and-time-value{text-align:left}
+#cards .error{color:var(--hot);font-size:14px;font-weight:600}#cards .error:empty{display:none}
+#cards .buttons{display:flex;gap:8px;margin-top:8px}
+#cards .buttons button{min-height:44px;padding:0 14px;border:1.5px solid var(--link);border-radius:8px;background:none;color:var(--link);font-weight:700;white-space:nowrap}
+#cards .buttons .save{border-color:var(--band);background:var(--band);color:#fff}
+#cards .buttons .remove{margin-left:auto;border-color:var(--hot);color:var(--hot)}
 #cards .find{min-height:50px;border:0;background:var(--band);color:#fff;font-weight:700}
 #cards .find:hover{text-decoration:underline}
 

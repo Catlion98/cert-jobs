@@ -29,16 +29,20 @@
     try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
   };
   let history = load(HISTORY, (h) => typeof h === 'string').slice(0, HISTORY_MAX);
-  let cards = load(CARDS, (c) => typeof c?.name === 'string' && typeof c?.date === 'string');
+  let cards = load(CARDS, (c) => typeof c?.name === 'string');
   let selected = null;
   const same = (a, b) => squash(a) === squash(b);
+
+  function nameProblem(name) {
+    const length = squash(name).length;
+    return length < 2 ? '자격증 이름을 두 글자 이상 입력해 주세요.'
+      : length > 30 ? '자격증 이름은 30글자까지 입력할 수 있습니다.' : '';
+  }
 
   // 입력한 이름을 다듬는다. 쓸 수 없는 이름이면 안내 문구를 보여 주고 null을 돌려준다.
   function readName(id) {
     const name = $(id).value.trim().replace(/\s+/g, ' ');
-    const length = squash(name).length;
-    const problem = length < 2 ? '자격증 이름을 두 글자 이상 입력해 주세요.'
-      : length > 30 ? '자격증 이름은 30글자까지 입력할 수 있습니다.' : '';
+    const problem = nameProblem(name);
     $(`${id}-hint`).textContent = problem;
     return problem ? null : name;
   }
@@ -164,8 +168,7 @@
       $('name-hint').textContent = '이미 등록한 자격증입니다.';
       return;
     }
-    const d = new Date();
-    cards.push({ name, date: `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.` });
+    cards.push({ name, got: '' });
     $('name').value = '';
     $('name-hint').textContent = save(CARDS, cards)
       ? `${name} 카드를 등록했습니다.`
@@ -173,21 +176,112 @@
     drawCards();
   };
 
+  let draft = null; // 수정 중인 카드와 아직 저장하지 않은 값: { card, name, got, error }
+
+  // "2024-09-15"를 날짜로 바꾼다. 없는 날짜이면 null을 돌려준다.
+  function readDate(text) {
+    const [, y, m, d] = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text ?? '')?.map(Number) ?? [];
+    const date = new Date(y, m - 1, d);
+    return y >= 1900 && date.getMonth() === m - 1 && date.getDate() === d ? date : null;
+  }
+  const dotted = (d) => `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+
+  function timeSince(from) {
+    const now = new Date();
+    const months = (now.getFullYear() - from.getFullYear()) * 12 + now.getMonth() - from.getMonth()
+      - (now.getDate() < from.getDate() ? 1 : 0);
+    if (months < 1) {
+      const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - from) / 864e5);
+      return days ? `취득한 지 ${days}일` : '오늘 취득';
+    }
+    const years = Math.floor(months / 12);
+    return `취득한 지 ${[years && `${years}년`, months % 12 && `${months % 12}개월`].filter(Boolean).join(' ')}`;
+  }
+
+  function saveCards(message) {
+    $('name-hint').textContent = save(CARDS, cards)
+      ? message : '이 브라우저에서는 저장할 수 없어, 창을 닫으면 바뀐 내용이 사라집니다.';
+  }
+
+  function closeEditor(card) {
+    draft = null;
+    drawCards();
+    $('cards').children[cards.indexOf(card)]?.querySelector('.edit').focus();
+  }
+
+  function editor(card) {
+    const form = el('form', 'face editor');
+    form.noValidate = true;
+    const field = (label, key, type) => {
+      const box = el('label', '', label);
+      const input = el('input');
+      input.type = type;
+      input.value = draft[key];
+      input.oninput = () => { draft[key] = input.value; };
+      box.append(input);
+      return [box, input];
+    };
+    const [nameBox, nameInput] = field('자격증 이름', 'name', 'text');
+    nameInput.maxLength = 40;
+    nameInput.autocomplete = 'off';
+    const [gotBox, gotInput] = field('취득일', 'got', 'date');
+    const now = new Date();
+    gotInput.max = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    const error = el('p', 'error', draft.error);
+    error.setAttribute('role', 'alert');
+    const submit = el('button', 'save', '저장');
+    submit.type = 'submit';
+    const buttons = el('div', 'buttons');
+    buttons.append(
+      submit,
+      button('', '취소', () => closeEditor(card)),
+      button('remove', '삭제', () => {
+        cards = cards.filter((c) => c !== card);
+        draft = null;
+        saveCards(`${card.name} 카드를 삭제했습니다.`);
+        drawCards();
+      }, `${card.name} 카드 삭제`),
+    );
+    form.append(nameBox, gotBox, error, buttons);
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const name = nameInput.value.trim().replace(/\s+/g, ' ');
+      const got = readDate(gotInput.value);
+      draft.error = nameProblem(name)
+        || (cards.some((c) => c !== card && same(c.name, name)) ? '이미 등록한 자격증입니다.' : '')
+        || (gotInput.validity.badInput || (gotInput.value && !got) ? '취득일을 다시 확인해 주세요.' : '')
+        || (got > new Date() ? '취득일은 오늘이나 지난 날짜로 입력해 주세요.' : '');
+      error.textContent = draft.error;
+      if (draft.error) return;
+      card.name = name;
+      card.got = gotInput.value;
+      saveCards(`${name} 카드를 수정했습니다.`);
+      closeEditor(card);
+    };
+    return form;
+  }
+
+  const PENCIL = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z"/><path d="M14.5 6l3.5 3.5"/></svg>';
+
   function drawCards() {
     $('cards').replaceChildren(...cards.map((card) => {
       const li = el('li', selected && same(card.name, selected) ? 'on' : '');
+      if (draft?.card === card) {
+        li.append(editor(card));
+        return li;
+      }
+      const got = readDate(card.got);
+      const pencil = button('edit', '', () => {
+        draft = { card, name: card.name, got: card.got ?? '', error: '' };
+        drawCards();
+        $('cards').children[cards.indexOf(card)].querySelector('input').focus();
+      }, `${card.name} 카드 수정 또는 삭제`);
+      pencil.innerHTML = PENCIL;
       const face = el('div', 'face');
-      face.append(
-        el('span', 'kind', '나의 자격증'),
-        el('h3', '', card.name),
-        el('span', 'date', `${card.date} 등록`),
-        button('del', '×', () => {
-          cards = cards.filter((c) => c !== card);
-          save(CARDS, cards);
-          $('name-hint').textContent = `${card.name} 카드를 삭제했습니다.`;
-          drawCards();
-        }, `${card.name} 카드 삭제`),
-      );
+      face.append(el('span', 'kind', '나의 자격증'), el('h3', '', card.name));
+      if (got) face.append(el('span', 'since', timeSince(got)), el('span', 'date', `${dotted(got)} 취득`));
+      else face.append(el('span', 'date', '취득일을 입력해 보세요'));
+      face.append(pencil);
       li.append(face, button('find', '일자리 찾기', () => showJobs(card.name), `${card.name} 일자리 찾기`));
       return li;
     }));
